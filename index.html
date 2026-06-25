@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AI Screener">
+<meta name="theme-color" content="#00d4ff">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>AI Infrastructure Screener v3</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap');
+:root {
+  --bg:#080c18;--surface:#0f1623;--surface2:#161e2e;--surface3:#1c2640;
+  --border:#1e2d45;--border2:#253450;
+  --accent:#00d4ff;--accent2:#7c3aed;--accent3:#f59e0b;
+  --green:#10b981;--green2:#34d399;--yellow:#f59e0b;--orange:#f97316;
+  --red:#ef4444;--red2:#fca5a5;--text:#e2e8f0;--text2:#94a3b8;--muted:#4a5568;
+  --mono:'IBM Plex Mono',monospace;--sans:'Inter',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;}
+
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 22px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.logo{display:flex;align-items:center;gap:11px;}
+.logo-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.logo h1{font-size:15px;font-weight:700;letter-spacing:-0.3px;}
+.logo span{display:block;font-size:9px;color:var(--muted);font-family:var(--mono);margin-top:1px;}
+.disclaimer{background:rgba(245,158,11,0.07);border:1px solid rgba(245,158,11,0.2);border-radius:6px;padding:5px 10px;font-size:9px;color:#f59e0b;font-family:var(--mono);}
+
+.tab-bar{display:flex;background:var(--surface);border-bottom:1px solid var(--border);padding:0 22px;}
+.tab-btn{background:none;border:none;border-bottom:2px solid transparent;color:var(--text2);font-size:12px;font-weight:500;font-family:var(--sans);padding:11px 18px;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:6px;}
+.tab-btn:hover{color:var(--text);}
+.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent);}
+.tab-badge{background:var(--surface3);border-radius:10px;padding:1px 6px;font-size:9px;font-family:var(--mono);color:var(--text2);}
+.tab-badge.live{background:rgba(16,185,129,0.15);color:var(--green);}
+.tab-badge.alert{background:rgba(239,68,68,0.15);color:var(--red);}
+
+.panel{display:none;padding:18px 22px;}
+.panel.active{display:block;}
+
+/* Controls */
+.controls{display:flex;gap:9px;margin-bottom:14px;flex-wrap:wrap;align-items:center;}
+.filter-group{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:5px 10px;}
+.filter-group label{font-size:9px;color:var(--muted);font-family:var(--mono);text-transform:uppercase;letter-spacing:0.5px;}
+select{background:transparent;border:none;color:var(--text);font-size:11px;font-family:var(--sans);outline:none;cursor:pointer;}
+select option{background:var(--surface2);}
+.run-btn{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:7px;padding:7px 16px;color:white;font-weight:600;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;transition:opacity 0.2s,transform 0.1s;margin-left:auto;}
+.run-btn:hover{opacity:0.9;transform:translateY(-1px);}
+.run-btn:disabled{opacity:0.5;cursor:not-allowed;transform:none;}
+.spinner{width:12px;height:12px;border:2px solid rgba(255,255,255,0.3);border-top-color:white;border-radius:50%;animation:spin 0.7s linear infinite;display:none;}
+.run-btn.loading .spinner{display:block;}
+.run-btn.loading .btn-text{display:none;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.status-bar{display:flex;gap:14px;margin-bottom:14px;font-family:var(--mono);font-size:9px;color:var(--muted);align-items:center;}
+.status-dot{width:5px;height:5px;border-radius:50%;background:var(--muted);}
+.status-dot.live{background:var(--green);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+
+.summary-bar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;}
+.summary-pill{background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:5px 12px;font-size:10px;display:flex;align-items:center;gap:6px;}
+.summary-pill span:first-child{color:var(--text2);}
+.summary-pill strong{color:var(--text);font-family:var(--mono);}
+
+/* Stock Grid */
+#results-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px;}
+
+.stock-card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:16px;transition:border-color 0.2s,transform 0.15s;position:relative;overflow:hidden;}
+.stock-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--accent2));opacity:0;transition:opacity 0.2s;}
+.stock-card:hover{border-color:rgba(0,212,255,0.35);transform:translateY(-2px);}
+.stock-card:hover::before{opacity:1;}
+.stock-card.underdog{border-color:rgba(245,158,11,0.2);}
+.stock-card.underdog::before{background:linear-gradient(90deg,var(--yellow),var(--orange));}
+
+.card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;}
+.ticker{font-family:var(--mono);font-size:18px;font-weight:600;color:var(--accent);letter-spacing:1px;}
+.company-name{font-size:10px;color:var(--text2);margin-top:2px;}
+.tags{display:flex;flex-direction:column;align-items:flex-end;gap:4px;}
+.underdog-badge{background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);border-radius:4px;padding:2px 6px;font-size:8px;font-family:var(--mono);color:var(--yellow);letter-spacing:0.5px;}
+.sector-tag{background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:2px 6px;font-size:8px;font-family:var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;}
+
+.score-row{display:flex;align-items:center;gap:9px;margin-bottom:12px;}
+.score-circle{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-family:var(--mono);font-weight:600;font-size:14px;}
+.score-circle.high{background:rgba(16,185,129,0.1);color:var(--green);border:2px solid rgba(16,185,129,0.35);}
+.score-circle.mid{background:rgba(245,158,11,0.1);color:var(--yellow);border:2px solid rgba(245,158,11,0.35);}
+.score-circle.low{background:rgba(239,68,68,0.08);color:var(--red);border:2px solid rgba(239,68,68,0.25);}
+.score-label{font-size:9px;color:var(--muted);}
+.score-value{font-size:11px;font-weight:500;margin-top:2px;color:var(--text2);}
+
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:11px;}
+.metric{background:var(--surface2);border-radius:5px;padding:6px 8px;}
+.metric-label{font-size:8px;color:var(--muted);font-family:var(--mono);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;}
+.metric-value{font-size:12px;font-weight:600;font-family:var(--mono);}
+.metric-value.pos{color:var(--green);}
+.metric-value.neg{color:var(--red);}
+.metric-value.neu{color:var(--text);}
+
+.ai-insight{background:rgba(0,212,255,0.03);border:1px solid rgba(0,212,255,0.1);border-radius:6px;padding:8px 10px;font-size:10px;line-height:1.55;color:var(--text2);margin-bottom:10px;}
+.ai-insight strong{color:var(--accent);font-weight:500;}
+
+/* Hold Period */
+.hold-period{background:var(--surface2);border-radius:6px;padding:8px 10px;margin-bottom:10px;display:flex;align-items:flex-start;gap:8px;}
+.hold-icon{font-size:14px;flex-shrink:0;margin-top:1px;}
+.hold-content{}
+.hold-label{font-size:8px;color:var(--muted);font-family:var(--mono);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;}
+.hold-value{font-size:11px;font-weight:600;color:var(--accent);}
+.hold-desc{font-size:9px;color:var(--text2);margin-top:2px;line-height:1.4;}
+
+/* Sell Alerts */
+.sell-alerts{margin-bottom:10px;}
+.sell-alerts-label{font-size:8px;color:var(--muted);font-family:var(--mono);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;}
+.alert-item{display:flex;align-items:flex-start;gap:6px;padding:5px 8px;border-radius:5px;margin-bottom:4px;font-size:10px;line-height:1.4;}
+.alert-item.red{background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.18);color:var(--red2);}
+.alert-item.yellow{background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.18);color:#fcd34d;}
+.alert-item.blue{background:rgba(0,212,255,0.04);border:1px solid rgba(0,212,255,0.12);color:#67e8f9;}
+.alert-icon{font-size:11px;flex-shrink:0;margin-top:1px;}
+
+.signal{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:5px;font-size:10px;font-weight:600;font-family:var(--mono);letter-spacing:0.4px;}
+.signal.STRONG-BUY{background:rgba(16,185,129,0.12);color:var(--green);border:1px solid rgba(16,185,129,0.3);}
+.signal.BUY{background:rgba(52,211,153,0.08);color:var(--green2);border:1px solid rgba(52,211,153,0.25);}
+.signal.WATCH{background:rgba(245,158,11,0.08);color:var(--yellow);border:1px solid rgba(245,158,11,0.25);}
+.signal.HOLD{background:rgba(74,85,104,0.15);color:var(--muted);border:1px solid var(--border);}
+
+.card-footer{display:flex;justify-content:space-between;align-items:center;}
+.timestamp{font-size:8px;color:var(--muted);font-family:var(--mono);}
+
+/* ETF Panel */
+.etf-section-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;}
+
+.etf-tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;}
+.etf-tab{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:6px 14px;font-size:11px;color:var(--text2);cursor:pointer;transition:all 0.2s;}
+.etf-tab:hover{border-color:var(--border2);color:var(--text);}
+.etf-tab.active{background:rgba(0,212,255,0.08);border-color:var(--accent);color:var(--accent);}
+
+.etf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;}
+.etf-card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:16px;transition:border-color 0.2s;position:relative;overflow:hidden;}
+.etf-card:hover{border-color:rgba(0,212,255,0.3);}
+.etf-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;opacity:0;transition:opacity 0.2s;}
+.etf-card:hover::before{opacity:1;}
+.etf-card.income::before{background:linear-gradient(90deg,var(--green),var(--accent));}
+.etf-card.growth::before{background:linear-gradient(90deg,var(--accent),var(--accent2));}
+.etf-card.thematic::before{background:linear-gradient(90deg,var(--yellow),var(--orange));}
+
+.etf-card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;}
+.etf-ticker{font-family:var(--mono);font-size:17px;font-weight:600;color:var(--accent);}
+.etf-name{font-size:10px;color:var(--text2);margin-top:2px;}
+.etf-issuer-tag{font-size:8px;color:var(--muted);margin-top:1px;}
+.type-badge{border-radius:5px;padding:3px 8px;font-size:9px;font-family:var(--mono);font-weight:600;letter-spacing:0.3px;}
+.type-badge.income{background:rgba(16,185,129,0.1);color:var(--green);border:1px solid rgba(16,185,129,0.25);}
+.type-badge.growth{background:rgba(0,212,255,0.08);color:var(--accent);border:1px solid rgba(0,212,255,0.2);}
+.type-badge.thematic{background:rgba(245,158,11,0.08);color:var(--yellow);border:1px solid rgba(245,158,11,0.22);}
+
+.etf-metrics{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:11px;}
+
+.yield-pill{border-radius:5px;padding:3px 9px;font-family:var(--mono);font-size:12px;font-weight:600;}
+.yield-pill.high{background:rgba(16,185,129,0.1);color:var(--green);border:1px solid rgba(16,185,129,0.25);}
+.yield-pill.mid{background:rgba(245,158,11,0.08);color:var(--yellow);border:1px solid rgba(245,158,11,0.22);}
+.yield-pill.low{background:rgba(100,116,139,0.15);color:var(--text2);border:1px solid var(--border);}
+
+.etf-insight{background:rgba(0,212,255,0.03);border:1px solid rgba(0,212,255,0.1);border-radius:6px;padding:8px 10px;font-size:10px;line-height:1.55;color:var(--text2);margin-bottom:10px;}
+.etf-insight strong{color:var(--accent);font-weight:500;}
+
+/* Hold + Sell Alert in ETF */
+.etf-hold{background:var(--surface2);border-radius:6px;padding:7px 9px;margin-bottom:9px;}
+.etf-hold-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;}
+.etf-hold-label{font-size:8px;color:var(--muted);font-family:var(--mono);text-transform:uppercase;letter-spacing:0.5px;}
+.etf-hold-value{font-size:11px;font-weight:700;color:var(--accent);font-family:var(--mono);}
+.etf-hold-desc{font-size:9px;color:var(--text2);line-height:1.4;}
+
+.etf-alerts{}
+.etf-alert-label{font-size:8px;color:var(--muted);font-family:var(--mono);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:5px;}
+.etf-alert-item{display:flex;align-items:flex-start;gap:5px;padding:5px 7px;border-radius:5px;margin-bottom:3px;font-size:9px;line-height:1.4;}
+.etf-alert-item.red{background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.18);color:var(--red2);}
+.etf-alert-item.yellow{background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.18);color:#fcd34d;}
+.etf-alert-item.blue{background:rgba(0,212,255,0.04);border:1px solid rgba(0,212,255,0.12);color:#67e8f9;}
+
+/* Comparison Table */
+.comp-table{background:var(--surface);border:1px solid var(--border);border-radius:11px;overflow:hidden;margin-bottom:20px;}
+.comp-header{display:grid;grid-template-columns:140px 1fr 1fr 1fr 1fr 80px;padding:8px 14px;border-bottom:1px solid var(--border);font-size:8px;font-family:var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;gap:8px;}
+.comp-row{display:grid;grid-template-columns:140px 1fr 1fr 1fr 1fr 80px;padding:11px 14px;border-bottom:1px solid var(--border);align-items:center;gap:8px;transition:background 0.15s;}
+.comp-row:last-child{border-bottom:none;}
+.comp-row:hover{background:var(--surface2);}
+.comp-row.priority-income{border-left:3px solid var(--green);}
+.comp-row.priority-growth{border-left:3px solid var(--accent);}
+.comp-row.priority-thematic{border-left:3px solid var(--yellow);}
+.comp-ticker{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--accent);}
+.comp-name{font-size:9px;color:var(--text2);}
+.comp-val{font-family:var(--mono);font-size:12px;font-weight:600;}
+.comp-val.pos{color:var(--green);}
+.comp-val.neg{color:var(--red);}
+.comp-val.neu{color:var(--text);}
+.comp-val.dim{color:var(--text2);}
+.rec-badge{border-radius:4px;padding:2px 6px;font-size:8px;font-family:var(--mono);font-weight:600;letter-spacing:0.3px;white-space:nowrap;}
+.rec-badge.core{background:rgba(16,185,129,0.12);color:var(--green);border:1px solid rgba(16,185,129,0.25);}
+.rec-badge.growth{background:rgba(0,212,255,0.08);color:var(--accent);border:1px solid rgba(0,212,255,0.2);}
+.rec-badge.spec{background:rgba(245,158,11,0.08);color:var(--yellow);border:1px solid rgba(245,158,11,0.22);}
+
+/* Calc */
+.investment-calc{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:18px;}
+.investment-calc h3{font-size:12px;font-weight:600;margin-bottom:12px;}
+.calc-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;}
+.calc-input{background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:6px 10px;color:var(--text);font-family:var(--mono);font-size:12px;width:130px;outline:none;}
+.calc-input:focus{border-color:var(--accent);}
+.calc-label{font-size:10px;color:var(--text2);}
+.calc-btn{background:var(--surface2);border:1px solid var(--accent);border-radius:5px;padding:6px 12px;color:var(--accent);font-size:11px;cursor:pointer;transition:background 0.2s;}
+.calc-btn:hover{background:rgba(0,212,255,0.08);}
+.calc-results{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+.calc-item{background:var(--surface2);border-radius:5px;padding:7px 10px;min-width:90px;}
+.calc-item-label{font-size:8px;color:var(--muted);font-family:var(--mono);text-transform:uppercase;margin-bottom:2px;}
+.calc-item-val{font-size:13px;font-weight:700;font-family:var(--mono);}
+
+/* Alert Panel */
+.alert-overview{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;}
+.alert-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;}
+.alert-card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.alert-card-ticker{font-family:var(--mono);font-size:14px;font-weight:600;color:var(--accent);}
+.alert-severity{border-radius:4px;padding:2px 7px;font-size:9px;font-family:var(--mono);font-weight:600;}
+.alert-severity.high{background:rgba(239,68,68,0.12);color:var(--red);border:1px solid rgba(239,68,68,0.25);}
+.alert-severity.medium{background:rgba(245,158,11,0.1);color:var(--yellow);border:1px solid rgba(245,158,11,0.22);}
+.alert-severity.low{background:rgba(0,212,255,0.06);color:var(--accent);border:1px solid rgba(0,212,255,0.15);}
+.alert-list{display:flex;flex-direction:column;gap:4px;}
+.alert-row{display:flex;align-items:flex-start;gap:6px;font-size:9px;color:var(--text2);line-height:1.45;padding:4px 0;border-bottom:1px solid var(--border);}
+.alert-row:last-child{border-bottom:none;}
+
+/* Empty / Loading */
+.empty-state{grid-column:1/-1;text-align:center;padding:44px 20px;color:var(--text2);}
+.empty-state .icon{font-size:40px;margin-bottom:12px;}
+.empty-state h3{font-size:16px;color:var(--text);margin-bottom:6px;}
+.empty-state p{font-size:12px;line-height:1.6;max-width:360px;margin:0 auto;}
+.progress-container{grid-column:1/-1;padding:14px;}
+.progress-step{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:11px;color:var(--muted);transition:color 0.3s;}
+.progress-step.active{color:var(--accent);}
+.progress-step.done{color:var(--green);}
+.step-icon{font-size:14px;width:18px;text-align:center;}
+.error-msg{grid-column:1/-1;background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.2);border-radius:9px;padding:16px;text-align:center;color:var(--red2);font-size:12px;}
+
+/* ── ISIN PANEL ── */
+.isin-explainer{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:8px;margin-bottom:18px;}
+.isin-explain-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:11px 13px;}
+.isin-explain-title{font-size:10px;font-weight:700;font-family:var(--mono);color:var(--accent);margin-bottom:4px;letter-spacing:0.5px;}
+.isin-explain-text{font-size:10px;color:var(--text2);line-height:1.55;}
+.confusion-grid-isin{display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:9px;margin-bottom:18px;}
+.confusion-card-isin{background:var(--surface);border:1px solid rgba(245,158,11,0.25);border-radius:8px;padding:12px 13px;}
+.confusion-card-title-isin{font-size:10px;font-weight:700;color:var(--yellow);margin-bottom:7px;font-family:var(--mono);}
+.confusion-pair-isin{display:flex;align-items:flex-start;gap:7px;margin-bottom:5px;font-size:9px;color:var(--text2);line-height:1.5;}
+.vs-badge{font-family:var(--mono);font-size:8px;color:var(--muted);background:var(--surface2);border-radius:3px;padding:1px 5px;flex-shrink:0;margin-top:1px;}
+.isin-search-bar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;}
+.isin-search{flex:1;min-width:180px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:7px 12px;color:var(--text);font-family:var(--sans);font-size:12px;outline:none;transition:border-color 0.2s;}
+.isin-search:focus{border-color:var(--accent);}
+.isin-search::placeholder{color:var(--muted);}
+.isin-filter-btn{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:6px 12px;color:var(--text2);font-size:10px;cursor:pointer;transition:all 0.2s;white-space:nowrap;}
+.isin-filter-btn:hover,.isin-filter-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(0,212,255,0.05);}
+.isin-table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:14px;}
+.isin-table{width:100%;border-collapse:collapse;}
+.isin-table thead tr{background:var(--surface2);}
+.isin-table th{padding:8px 12px;text-align:left;font-size:8px;font-family:var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;border-bottom:1px solid var(--border);white-space:nowrap;}
+.isin-table tbody tr{border-bottom:1px solid var(--border);transition:background 0.15s;}
+.isin-table tbody tr:last-child{border-bottom:none;}
+.isin-table tbody tr:hover{background:var(--surface2);}
+.isin-table td{padding:9px 12px;font-size:11px;vertical-align:middle;}
+.isin-ticker-c{font-family:var(--mono);font-size:14px;font-weight:600;color:var(--accent);}
+.isin-code{font-family:var(--mono);font-size:10px;color:var(--text);letter-spacing:0.3px;font-weight:600;}
+.isin-wkn{font-family:var(--mono);font-size:10px;color:var(--text2);}
+.isin-name-c{font-size:10px;color:var(--text2);max-width:180px;line-height:1.4;}
+.copy-isin{background:none;border:1px solid var(--border);border-radius:3px;padding:1px 6px;font-size:8px;font-family:var(--mono);color:var(--muted);cursor:pointer;transition:all 0.2s;margin-left:5px;}
+.copy-isin:hover{border-color:var(--accent);color:var(--accent);}
+.copy-isin.copied{border-color:var(--green);color:var(--green);}
+.itype-income{background:rgba(16,185,129,0.1);color:var(--green);border:1px solid rgba(16,185,129,0.25);border-radius:3px;padding:1px 6px;font-size:8px;font-family:var(--mono);}
+.itype-growth{background:rgba(0,212,255,0.08);color:var(--accent);border:1px solid rgba(0,212,255,0.2);border-radius:3px;padding:1px 6px;font-size:8px;font-family:var(--mono);}
+.itype-thematic{background:rgba(245,158,11,0.08);color:var(--yellow);border:1px solid rgba(245,158,11,0.22);border-radius:3px;padding:1px 6px;font-size:8px;font-family:var(--mono);}
+.itype-stock{background:rgba(124,58,237,0.1);color:#a78bfa;border:1px solid rgba(124,58,237,0.25);border-radius:3px;padding:1px 6px;font-size:8px;font-family:var(--mono);}
+.isin-note-box{background:rgba(245,158,11,0.05);border:1px solid rgba(245,158,11,0.18);border-radius:8px;padding:11px 14px;margin-bottom:16px;font-size:10px;color:#fcd34d;line-height:1.6;}
+.isin-no-results{padding:24px;text-align:center;color:var(--muted);font-size:12px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    <div>
+      <h1>AI Infrastructure Screener v3</h1>
+      <span>Stocks · ETFs · Halteempfehlungen · Sell-Alerts</span>
+    </div>
+  </div>
+  <div class="disclaimer">⚠ Kein Financial Advice — nur Recherche-Tool</div>
+</header>
+
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('stocks',this)">📊 Aktien <span class="tab-badge" id="stock-badge">25+</span></button>
+  <button class="tab-btn" onclick="switchTab('etfs',this)">💰 ETFs <span class="tab-badge live">9 ETFs</span></button>
+  <button class="tab-btn" onclick="switchTab('alerts',this)">🚨 Sell-Alerts <span class="tab-badge alert" id="alert-badge">—</span></button>
+  <button class="tab-btn" onclick="switchTab('isin',this)">🔑 ISIN &amp; Nummern <span class="tab-badge">20</span></button>
+</div>
+
+<!-- ══ STOCKS ══ -->
+<div id="panel-stocks" class="panel active">
+  <div class="controls">
+    <div class="filter-group">
+      <label>Sektor</label>
+      <select id="sector-filter">
+        <option value="all">Alle</option>
+        <option value="semiconductor">Semiconductors</option>
+        <option value="quantum">Quantum</option>
+        <option value="energy">Energie/DC</option>
+        <option value="cooling">Cooling/HW</option>
+        <option value="software">AI Software</option>
+        <option value="networking">Networking</option>
+        <option value="memory">Memory</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Cap</label>
+      <select id="cap-filter">
+        <option value="both" selected>Alle</option>
+        <option value="mid">Mid-Cap</option>
+        <option value="small">Small-Cap</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Min.Score</label>
+      <select id="score-filter">
+        <option value="0">Alle</option>
+        <option value="55">≥ 55</option>
+        <option value="65" selected>≥ 65</option>
+        <option value="75">≥ 75</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Typ</label>
+      <select id="type-filter">
+        <option value="all">Alle</option>
+        <option value="underdog">⚡ Underdogs</option>
+        <option value="mainstream">Mainstream</option>
+      </select>
+    </div>
+    <button class="run-btn" id="run-btn" onclick="runScreener()">
+      <div class="spinner"></div><span class="btn-text">🔍 Screener starten</span>
+    </button>
+  </div>
+  <div id="summary-bar" class="summary-bar" style="display:none"></div>
+  <div class="status-bar">
+    <div style="display:flex;align-items:center;gap:5px;">
+      <div class="status-dot" id="status-dot"></div>
+      <span id="status-text" style="font-size:9px;">Bereit</span>
+    </div>
+    <span id="time-status" style="display:none;font-size:9px;">🕐 <span id="last-run">—</span></span>
+  </div>
+  <div id="results-grid">
+    <div class="empty-state">
+      <div class="icon">📡</div>
+      <h3>Screener starten</h3>
+      <p>Analysiert 25+ AI-Infrastruktur Stocks inkl. Underdogs, mit Halteempfehlung und Sell-Alerts.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══ ETFs ══ -->
+<div id="panel-etfs" class="panel">
+
+  <div class="etf-section-title">📊 Alle 9 ETFs im Überblick</div>
+
+  <!-- Comparison Table -->
+  <div class="comp-table">
+    <div class="comp-header">
+      <span>ETF</span><span>Preis</span><span>Yield p.a.</span><span>1J Return</span><span>Halteempfehlung</span><span>Typ</span>
+    </div>
+    <!-- Income ETFs -->
+    <div class="comp-row priority-income">
+      <div><div class="comp-ticker">QQQI</div><div class="comp-name">NEOS Nasdaq-100 High Income</div></div>
+      <span class="comp-val neu">~$27</span>
+      <span class="comp-val pos">13.45%</span>
+      <span class="comp-val pos">+26.4%</span>
+      <span class="comp-val dim" style="font-size:9px;">1–3 J. Einkommen</span>
+      <span class="rec-badge core">INCOME</span>
+    </div>
+    <div class="comp-row priority-income">
+      <div><div class="comp-ticker">QYLD</div><div class="comp-name">Global X Nasdaq-100 CC</div></div>
+      <span class="comp-val neu">~$18</span>
+      <span class="comp-val pos">11.95%</span>
+      <span class="comp-val pos">+14.1%</span>
+      <span class="comp-val dim" style="font-size:9px;">Langfristig Yield</span>
+      <span class="rec-badge core">INCOME</span>
+    </div>
+    <div class="comp-row priority-income">
+      <div><div class="comp-ticker">SPYI</div><div class="comp-name">NEOS S&P 500 High Income</div></div>
+      <span class="comp-val neu">~$52</span>
+      <span class="comp-val pos">11.77%</span>
+      <span class="comp-val pos">+18.2%</span>
+      <span class="comp-val dim" style="font-size:9px;">Langfristig stabil</span>
+      <span class="rec-badge core">INCOME</span>
+    </div>
+    <div class="comp-row priority-income">
+      <div><div class="comp-ticker">JEPQ</div><div class="comp-name">JPMorgan Nasdaq Premium</div></div>
+      <span class="comp-val neu">~$59</span>
+      <span class="comp-val pos">11.03%</span>
+      <span class="comp-val pos">+29.3%</span>
+      <span class="comp-val dim" style="font-size:9px;">2–4 J. Bestes Return</span>
+      <span class="rec-badge core">INCOME</span>
+    </div>
+    <div class="comp-row priority-income">
+      <div><div class="comp-ticker">JEPI</div><div class="comp-name">JPMorgan Equity Premium</div></div>
+      <span class="comp-val neu">~$56</span>
+      <span class="comp-val dim">8.22%</span>
+      <span class="comp-val pos">+8.2%</span>
+      <span class="comp-val dim" style="font-size:9px;">Langfristig defensiv</span>
+      <span class="rec-badge core">INCOME</span>
+    </div>
+    <!-- Growth ETFs -->
+    <div class="comp-row priority-growth">
+      <div><div class="comp-ticker">SOXX</div><div class="comp-name">iShares Semiconductor</div></div>
+      <span class="comp-val neu">~$588</span>
+      <span class="comp-val dim">0.5%</span>
+      <span class="comp-val pos">+99%</span>
+      <span class="comp-val dim" style="font-size:9px;">2–5 J. Kerninvest</span>
+      <span class="rec-badge growth">GROWTH</span>
+    </div>
+    <div class="comp-row priority-growth">
+      <div><div class="comp-ticker">AIQ</div><div class="comp-name">Global X AI & Technology</div></div>
+      <span class="comp-val neu">~$42</span>
+      <span class="comp-val dim">0.3%</span>
+      <span class="comp-val pos">+55%</span>
+      <span class="comp-val dim" style="font-size:9px;">2–4 J. AI-Breite</span>
+      <span class="rec-badge growth">GROWTH</span>
+    </div>
+    <div class="comp-row priority-growth">
+      <div><div class="comp-ticker">DTCR</div><div class="comp-name">Global X Data Center REIT</div></div>
+      <span class="comp-val neu">~$32</span>
+      <span class="comp-val dim">0.74%</span>
+      <span class="comp-val pos">+77%</span>
+      <span class="comp-val dim" style="font-size:9px;">3–5 J. Infrastruktur</span>
+      <span class="rec-badge growth">GROWTH</span>
+    </div>
+    <!-- Thematic -->
+    <div class="comp-row priority-thematic">
+      <div><div class="comp-ticker">UFO</div><div class="comp-name">Procure Space ETF</div></div>
+      <span class="comp-val neu">~$45</span>
+      <span class="comp-val dim">0.25%</span>
+      <span class="comp-val pos">+100%</span>
+      <span class="comp-val dim" style="font-size:9px;">1–3 J. SpaceX-Play</span>
+      <span class="rec-badge spec">THEMATIC</span>
+    </div>
+  </div>
+
+  <!-- Income Calculator -->
+  <div class="investment-calc">
+    <h3>📐 Einkommens-Rechner (Income ETFs)</h3>
+    <div class="calc-row">
+      <input type="number" class="calc-input" id="invest-amount" value="1000" min="100" step="100">
+      <span class="calc-label">investierter Betrag ($)</span>
+      <button class="calc-btn" onclick="calcIncome()">Berechnen</button>
+    </div>
+    <div class="calc-results" id="calc-results"></div>
+  </div>
+
+  <!-- ETF Filter Tabs -->
+  <div class="etf-tabs">
+    <div class="etf-tab active" onclick="filterEtfs('all',this)">Alle 9</div>
+    <div class="etf-tab" onclick="filterEtfs('income',this)">💰 Income (5)</div>
+    <div class="etf-tab" onclick="filterEtfs('growth',this)">📈 Wachstum (3)</div>
+    <div class="etf-tab" onclick="filterEtfs('thematic',this)">🚀 Thematisch (1)</div>
+  </div>
+
+  <div class="etf-grid" id="etf-grid"></div>
+</div>
+
+<!-- ══ ALERTS PANEL ══ -->
+<div id="panel-alerts" class="panel">
+  <div style="margin-bottom:16px;">
+    <div class="etf-section-title">🚨 Sell-Alert Übersicht — Wann verkaufen?</div>
+    <p style="font-size:11px;color:var(--text2);line-height:1.6;margin-bottom:16px;">Diese Alerts sind keine automatischen Verkaufsorders — sie zeigen dir, welche Signale du beobachten solltest. Screener zuerst ausführen für stock-spezifische Alerts.</p>
+  </div>
+
+  <!-- Universal Alert Rules -->
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:18px;">
+    <div class="etf-section-title" style="font-size:12px;">📋 Universelle Sell-Regeln (für alle Positionen)</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;">
+      <div class="alert-item red" style="border-radius:7px;padding:10px 12px;">
+        <span class="alert-icon">🔴</span>
+        <div><strong>Stop-Loss: -15% bis -20%</strong><br>Wenn eine Position mehr als 15–20% unter deinen Einstand fällt, konsequent verkaufen. Emotionen raus.</div>
+      </div>
+      <div class="alert-item red" style="border-radius:7px;padding:10px 12px;">
+        <span class="alert-icon">🔴</span>
+        <div><strong>Thesis gebrochen</strong><br>Wenn der Kerngrund, warum du gekauft hast, nicht mehr gilt (z.B. Technologie überholt, CEO-Wechsel, Markt weggebrochen).</div>
+      </div>
+      <div class="alert-item yellow" style="border-radius:7px;padding:10px 12px;">
+        <span class="alert-icon">🟡</span>
+        <div><strong>Revenue-Wachstum unter 10%</strong><br>Für Wachstumsaktien ist unter 10% ein Warnsignal. Zwei aufeinanderfolgende Quartale → prüfen ob halten.</div>
+      </div>
+      <div class="alert-item yellow" style="border-radius:7px;padding:10px 12px;">
+        <span class="alert-icon">🟡</span>
+        <div><strong>Bewertung überstreckt</strong><br>P/S-Ratio über 30x ohne Gewinnwachstum, oder P/E über 100x bei verlangsamtem Wachstum → Teilverkauf erwägen.</div>
+      </div>
+      <div class="alert-item blue" style="border-radius:7px;padding:10px 12px;">
+        <span class="alert-icon">🔵</span>
+        <div><strong>Zielkurs erreicht (+50%)</strong><br>Nach +50% Gewinn: Überdenken ob Gewinnmitnahme sinnvoll. Zumindest Position auf Einstand reduzieren ("free ride").</div>
+      </div>
+      <div class="alert-item blue" style="border-radius:7px;padding:10px 12px;">
+        <span class="alert-icon">🔵</span>
+        <div><strong>Sektor-Rotation</strong><br>Wenn der Gesamtsektor (z.B. SOX-Index) 3+ Monate underperformt, Halbzeit-Review aller Positionen machen.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ETF-specific Alerts -->
+  <div class="etf-section-title" style="font-size:12px;margin-bottom:12px;">📊 ETF-spezifische Sell-Signale</div>
+  <div class="alert-overview" id="etf-alert-overview"></div>
+
+  <!-- Stock Alerts (populated after screener runs) -->
+  <div id="stock-alert-section" style="margin-top:20px;display:none;">
+    <div class="etf-section-title" style="font-size:12px;">📊 Stock-spezifische Alerts</div>
+    <div class="alert-overview" id="stock-alert-overview"></div>
+  </div>
+  <div id="stock-alert-empty" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px;text-align:center;color:var(--text2);font-size:11px;margin-top:16px;">
+    💡 Screener starten (Tab "Aktien") für stock-spezifische Sell-Alerts
+  </div>
+</div>
+
+<script>
+// ═══ DATA ═══
+const ETF_DATA = [
+  { ticker:'QQQI', name:'NEOS Nasdaq-100 High Income ETF', issuer:'NEOS Investments', type:'income',
+    price:'~$27', yield:13.45, return1y:26.4, expRatio:0.68, aum:'$1.2B',
+    holdPeriod:'1–3 Jahre', holdDesc:'Monatliche Ausschüttung reinvestieren solange Nasdaq-Momentum hält. Ideal für Einkommens-Aufbau.',
+    insight:'Höchster Yield aller 9 ETFs. Steuerlich effizient durch 60/40-Regel. Nasdaq-Basis = starke AI-Exposition. Top-Wahl für maximale monatliche Cashflows.',
+    sellAlerts:[
+      {level:'red', text:'Yield fällt unter 8% für 3+ Monate → bessere Income-Alternative prüfen'},
+      {level:'yellow', text:'Nasdaq-100 bricht unter 200-Tage-Linie → Position halbieren'},
+      {level:'blue', text:'Neues NEOS-ETF mit höherem Yield & geringerer Kostenquote verfügbar'}
+    ]},
+  { ticker:'QYLD', name:'Global X Nasdaq-100 Covered Call ETF', issuer:'Global X', type:'income',
+    price:'~$18', yield:11.95, return1y:14.1, expRatio:0.60, aum:'$8.1B',
+    holdPeriod:'Langfristig (3–5+ J)', holdDesc:'Reiner Einkommens-ETF. Kurs wächst kaum — Ziel sind die monatlichen Ausschüttungen, nicht Kursgewinn.',
+    insight:'ATM-Strategie = maximale Prämien, aber Kursupside stark begrenzt. Bester Yield nach QQQI. Mit $8.1 Mrd. AUM sehr liquide und etabliert.',
+    sellAlerts:[
+      {level:'red', text:'Monatsausschüttung sinkt mehr als 2 Monate in Folge stark → Yield-Erosion'},
+      {level:'yellow', text:'NAV fällt unter $15 → ATM-Strategie funktioniert nicht im Bärenmarkt'},
+      {level:'blue', text:'Höherer Yield bei QQQI/SPYI deutlich attraktiver → Umschichten erwägen'}
+    ]},
+  { ticker:'SPYI', name:'NEOS S&P 500 High Income ETF', issuer:'NEOS Investments', type:'income',
+    price:'~$52', yield:11.77, return1y:18.2, expRatio:0.68, aum:'$3.8B',
+    holdPeriod:'Langfristig (3–5+ J)', holdDesc:'S&P 500 Basis = breite Diversifikation. Steuereffizient. Gut als stabilisierendes Element im Portfolio.',
+    insight:'Beste Kombination aus Yield und Stabilität. S&P-500-Basis schützt besser in Abschwüngen als Nasdaq-ETFs. +18.2% 1J zeigt, dass auch Kursgewinne möglich sind.',
+    sellAlerts:[
+      {level:'red', text:'S&P 500 fällt mehr als 20% → defensiver in Cash/Anleihen'},
+      {level:'yellow', text:'Inflation über 5% nachhaltig → REIT-Gewichtung im ETF unter Druck'},
+      {level:'blue', text:'Expense Ratio von 0.68% höher als Konkurrenten — bei 0.35%-Alternativen umschichten'}
+    ]},
+  { ticker:'JEPQ', name:'JPMorgan Nasdaq Equity Premium', issuer:'JPMorgan', type:'income',
+    price:'~$59', yield:11.03, return1y:29.3, expRatio:0.35, aum:'$19.4B',
+    holdPeriod:'2–4 Jahre', holdDesc:'Bestes Total Return aller Income-ETFs. Aktives Management von JPMorgan. Für Anleger die Einkommen + Wachstum kombinieren wollen.',
+    insight:'Bestes 1-Jahres-Total-Return der 5 Income-ETFs (+29.3%). Günstigste Kostenquote (0.35%). Aktives JPMorgan-Management passt Optionsstrategie an Marktlage an.',
+    sellAlerts:[
+      {level:'red', text:'Distributions werden gekürzt → JPMorgan ändert Optionsstrategie'},
+      {level:'yellow', text:'AUM sinkt deutlich → großer Kapitalabfluss → Liquiditätsprüfung'},
+      {level:'blue', text:'Nasdaq-Bewertungen extrem gestreckt → Teilverkauf, Rest reinvestieren'}
+    ]},
+  { ticker:'JEPI', name:'JPMorgan Equity Premium Income', issuer:'JPMorgan', type:'income',
+    price:'~$56', yield:8.22, return1y:8.2, expRatio:0.35, aum:'$44B',
+    holdPeriod:'Langfristig (5+ J)', holdDesc:'Defensiver Anker im Portfolio. Niedrigste Volatilität, höchste Stabilität. Ideal als Fundament für Anfänger.',
+    insight:'$44 Mrd. AUM — der meistgehandelte Covered-Call-ETF weltweit. Niedrigster Yield, aber auch geringstes Risiko. Low-Volatility-Fokus als sicherer Hafen.',
+    sellAlerts:[
+      {level:'red', text:'Zinsen steigen auf 6%+ → Anleihen bieten vergleichbaren Yield ohne Kursrisiko'},
+      {level:'yellow', text:'Yield unter 6% dauerhaft → besser zu JEPQ/QQQI wechseln'},
+      {level:'blue', text:'Portfolio zu defensiv geworden — Umschichten in wachstumsstärkere ETFs'}
+    ]},
+  { ticker:'SOXX', name:'iShares PHLX Semiconductor ETF', issuer:'BlackRock iShares', type:'growth',
+    price:'~$588', yield:0.5, return1y:99, expRatio:0.35, aum:'$12.8B',
+    holdPeriod:'2–5 Jahre (Kern)', holdDesc:'Kernposition für AI-Halbleiter-Exposure. Hält NVDA, AMD, AVGO, TSMC etc. Langfristig halten solange AI-Capex wächst.',
+    insight:'Der beste Weg auf Halbleiter zu setzen ohne Einzelaktienrisiko. +99% in 12 Monaten. Globale Halbleiterumsätze wachsen 2026 um ~90% auf $1.5 Bill. — SOXX profitiert direkt.',
+    sellAlerts:[
+      {level:'red', text:'SOX-Index bricht 200-Tage-MA → mittelfristiger Trendbruch'},
+      {level:'red', text:'AI-Capex-Zyklus dreht (hyperscaler kürzen Investitionen) → Sektor-Momentum weg'},
+      {level:'yellow', text:'SOXX fällt 3 Monate relativ zum S&P → Rotation raus aus Semis'},
+      {level:'blue', text:'Konzentration zu hoch (>30% NVDA) → mit SOXQ diversifizieren'}
+    ]},
+  { ticker:'AIQ', name:'Global X AI & Technology ETF', issuer:'Global X', type:'growth',
+    price:'~$42', yield:0.3, return1y:55, expRatio:0.68, aum:'$1.4B',
+    holdPeriod:'2–4 Jahre', holdDesc:'Breiter AI-Überblick ohne Sektor-/Länderbeschränkung. Gut als Ergänzung zu fokussierterem SOXX und DTCR.',
+    insight:'55% 1J-Return. Investiert global in alle AI-Nutznießer — von Chips über Software bis Healthcare-AI. $4.3 Mrd. Nettozuflüsse in 1 Jahr zeigen starke Nachfrage.',
+    sellAlerts:[
+      {level:'red', text:'AI-Regulierung verschärft sich massiv (EU AI Act Verschärfung) → Bewertungen fallen'},
+      {level:'yellow', text:'Überschneidung mit SOXX zu hoch → redundante Positionen zusammenlegen'},
+      {level:'blue', text:'Gezielteren AI-ETF (DTCR, SOXX) für bessere Kontrolle nutzen'}
+    ]},
+  { ticker:'DTCR', name:'Global X Data Center & Digital Infra', issuer:'Global X', type:'growth',
+    price:'~$32', yield:0.74, return1y:77, expRatio:0.50, aum:'$1.9B',
+    holdPeriod:'3–5 Jahre', holdDesc:'Direkter Nutznießer von AI-Rechenzentrum-Boom. REITs + Tech-Infra. Langfristig halten solange hyperscaler Capex steigt.',
+    insight:'57% REIT + 40% Tech. $600–750 Mrd. hyperscaler Capex 2026 fließt direkt in Data Centers. $1 Mrd. Nettozuflüsse in 6 Monaten. Einer der besten strukturellen AI-Infrastruktur-Plays.',
+    sellAlerts:[
+      {level:'red', text:'Hyperscaler kürzen Rechenzentrum-Capex → direkte Auswirkung auf REITs'},
+      {level:'red', text:'Zinsen steigen stark (>5%) → REIT-Bewertungen unter Druck'},
+      {level:'yellow', text:'Data Center Überkapazitäten signaliert → Leerstand steigt'},
+      {level:'blue', text:'Einzelne REIT-Aktien (EQIX, DLR) als direktere Alternative prüfen'}
+    ]},
+  { ticker:'UFO', name:'Procure Space ETF', issuer:'Procure/VettaFi', type:'thematic',
+    price:'~$45', yield:0.25, return1y:100, expRatio:0.75, aum:'$0.38B',
+    holdPeriod:'1–3 Jahre', holdDesc:'Hochspekulativer Themen-ETF. SpaceX-IPO als Katalysator. Kleine Position. Profit-Taking bei +30–40% erwägen.',
+    insight:'+100% in 12 Monaten — stärkster Performer aller 9 ETFs. SpaceX-IPO-Spekulation ist Haupt-Treiber. Kleines AUM ($380 Mio.) = höhere Volatilität. Nur mit kleiner Position einsteigen.',
+    sellAlerts:[
+      {level:'red', text:'SpaceX IPO wird abgesagt oder stark verzögert → Haupt-Katalysator wegfällt'},
+      {level:'red', text:'AUM fällt unter $200 Mio. → Liquiditätsrisiko, ETF-Schließung möglich'},
+      {level:'yellow', text:'Position erreicht +50% → Teilgewinnmitnahme, Rest laufen lassen'},
+      {level:'yellow', text:'Raumfahrt-Budget-Kürzungen (NASA, ESA) → mittelfristiger Gegenwind'},
+      {level:'blue', text:'SpaceX geht an die Börse → direkt in SpaceX-Aktie investieren statt ETF'}
+    ]}
+];
+
+const WATCHLIST = [
+  {ticker:'ALAB',name:'Astera Labs',sector:'semiconductor',cap:'mid',underdog:false},
+  {ticker:'ONTO',name:'Onto Innovation',sector:'semiconductor',cap:'mid',underdog:false},
+  {ticker:'ACLS',name:'Axcelis Technologies',sector:'semiconductor',cap:'mid',underdog:false},
+  {ticker:'MTSI',name:'MACOM Technology',sector:'semiconductor',cap:'mid',underdog:false},
+  {ticker:'ALGM',name:'Allegro MicroSystems',sector:'semiconductor',cap:'mid',underdog:false},
+  {ticker:'UMC', name:'United Microelectronics',sector:'semiconductor',cap:'mid',underdog:true},
+  {ticker:'WOLF',name:'Wolfspeed',sector:'semiconductor',cap:'mid',underdog:true},
+  {ticker:'IONQ',name:'IonQ',sector:'quantum',cap:'mid',underdog:false},
+  {ticker:'RGTI',name:'Rigetti Computing',sector:'quantum',cap:'small',underdog:true},
+  {ticker:'QBTS',name:'D-Wave Quantum',sector:'quantum',cap:'small',underdog:true},
+  {ticker:'QUBT',name:'Quantum Computing Inc',sector:'quantum',cap:'small',underdog:true},
+  {ticker:'VRT', name:'Vertiv Holdings',sector:'energy',cap:'mid',underdog:false},
+  {ticker:'POWL',name:'Powell Industries',sector:'energy',cap:'mid',underdog:true},
+  {ticker:'IESC',name:'IES Holdings',sector:'energy',cap:'mid',underdog:true},
+  {ticker:'GEV', name:'GE Vernova',sector:'energy',cap:'mid',underdog:false},
+  {ticker:'SMCI',name:'Super Micro Computer',sector:'cooling',cap:'mid',underdog:false},
+  {ticker:'LIQT',name:'LiqTech International',sector:'cooling',cap:'small',underdog:true},
+  {ticker:'CIEN',name:'Ciena Corp',sector:'networking',cap:'mid',underdog:true},
+  {ticker:'INFN',name:'Infinera Corp',sector:'networking',cap:'small',underdog:true},
+  {ticker:'MU',  name:'Micron Technology',sector:'memory',cap:'mid',underdog:false},
+  {ticker:'NTAP',name:'NetApp',sector:'memory',cap:'mid',underdog:false},
+  {ticker:'SOUN',name:'SoundHound AI',sector:'software',cap:'mid',underdog:true},
+  {ticker:'BBAI',name:'BigBear.ai',sector:'software',cap:'small',underdog:true},
+  {ticker:'CWAN',name:'Clearwater Analytics',sector:'software',cap:'mid',underdog:false},
+];
+
+// ═══ HOLD PERIOD LOGIC ═══
+function getHoldPeriod(stock) {
+  const holdMap = {
+    quantum: {period:'2–4 Jahre', desc:'Quantum Computing ist früh — Geduld nötig. Nur halten wenn du an langfristigen Durchbruch glaubst. Kleine Position.', icon:'⚛️'},
+    semiconductor: {period:'1–3 Jahre', desc:'Zyklusorientiert. Halbleiter laufen in 2–3-Jahres-Zyklen. Bei starkem SOX-Momentum halten, bei Zykluswende rechtzeitig raus.', icon:'💾'},
+    energy: {period:'3–5 Jahre', desc:'Infrastruktur-Play. Data Center Energie-Bedarf wächst 10+ Jahre. Langfristig halten.', icon:'⚡'},
+    cooling: {period:'1–2 Jahre', desc:'Kurzfristiger AI-Infrastruktur-Trend. Enger beobachten — bei Normalisierung von SMCI-Nachfrage reduzieren.', icon:'❄️'},
+    networking: {period:'2–3 Jahre', desc:'Glasfaser/Networking profitiert von AI-Datendurchsatz. Mittelfristiger Trend.', icon:'🌐'},
+    memory: {period:'1–3 Jahre', desc:'Memory ist zyklisch. Mit AI-Kontext-Längen steigt Bedarf strukturell. Aber Überkapazitäten beobachten.', icon:'🧠'},
+    software: {period:'2–4 Jahre', desc:'AI-Software braucht Zeit bis zur Monetarisierung. Geduld nötig, aber hohe Upside möglich.', icon:'💻'},
+  };
+  const entry = holdMap[stock.sector] || {period:'1–3 Jahre', desc:'Standardempfehlung für Wachstumstitel.', icon:'📊'};
+  if (stock.underdog) {
+    entry.period = 'Kurz–Mittel (6M–2J)';
+    entry.desc = 'Underdog: höheres Risiko. Enger Stop-Loss (-15%). Nimm Gewinne früher mit als bei etablierten Namen.';
+    entry.icon = '⚡';
+  }
+  return entry;
+}
+
+function getSellAlerts(stock) {
+  const base = [
+    {level:'red', text:`Stop-Loss: Wenn ${stock.ticker} mehr als 15–20% unter Einstand fällt → konsequent verkaufen`},
+    {level:'yellow', text:'Revenue-Wachstum fällt unter 10% für 2 Quartale in Folge → Haltegrund prüfen'},
+  ];
+  const sectorAlerts = {
+    quantum: [{level:'yellow', text:'Keine kommerziellen Kunden nach 2 Jahren → Technologie-Roadmap prüfen'},{level:'blue', text:'Großer Quantencomputing-Durchbruch von IBM/Google → Marktführer-Shift'}],
+    semiconductor: [{level:'red', text:'SOX-Index bricht unter 200-Tage-MA → Sektor im Bärenmarkt'},{level:'yellow', text:'Chip-Überkapazitäten signaliert → Preisverfall droht'}],
+    energy: [{level:'red', text:'Hyperscaler reduzieren Rechenzentrum-Capex → direkte Nachfrage sinkt'},{level:'blue', text:'Zinserhöhungen über 5% → Infrastruktur-Bewertungen unter Druck'}],
+    cooling: [{level:'yellow', text:'SMCI-Accounting-Probleme oder Konkurrenz durch Dell/HPE stärker'},{level:'red', text:'Kühlungs-Technologie wird obsolet (neue Chip-Generation braucht weniger)'}],
+    networking: [{level:'yellow', text:'Glasfaser-Ausbau verlangsamt → Capex-Zyklus dreht'},{level:'blue', text:'Große Übernahme durch Cisco/Juniper → Exit-Chance oder Bewertungssprung'}],
+    memory: [{level:'red', text:'HBM-Überkapazitäten durch Micron/Samsung/SK Hynix → Preisdruck'},{level:'yellow', text:'AI-Trainingsbedarf sinkt (kleinere Modelle) → Memory-Nachfrage schwächer'}],
+    software: [{level:'yellow', text:'Monetarisierung verzögert sich → Burn-Rate wird kritisch'},{level:'blue', text:'Übernahme durch Hyperscaler (MSFT, AMZN) möglich → Übernahmeprämie'}],
+  };
+  return [...base, ...(sectorAlerts[stock.sector]||[])];
+}
+
+// ═══ RENDER ═══
+function scoreClass(s){return s>=75?'high':s>=55?'mid':'low';}
+function signalLabel(s){return s>=80?'STRONG-BUY':s>=70?'BUY':s>=55?'WATCH':'HOLD';}
+function signalEmoji(s){return s>=80?'🚀':s>=70?'📈':s>=55?'👀':'⏸';}
+
+function renderCard(stock) {
+  const sc=scoreClass(stock.score||50), sig=signalLabel(stock.score||50);
+  const rC=(stock.revenueGrowth||0)>20?'pos':(stock.revenueGrowth||0)>0?'neu':'neg';
+  const pC=(stock.priceChange||0)>0?'pos':'neg';
+  const hold=getHoldPeriod(stock);
+  const alerts=getSellAlerts(stock);
+  return `<div class="stock-card${stock.underdog?' underdog':''}">
+    <div class="card-header">
+      <div><div class="ticker">${stock.ticker}</div><div class="company-name">${stock.name}</div></div>
+      <div class="tags">${stock.underdog?'<span class="underdog-badge">⚡ UNDERDOG</span>':''}<span class="sector-tag">${stock.sector}</span></div>
+    </div>
+    <div class="score-row">
+      <div class="score-circle ${sc}">${stock.score||'?'}</div>
+      <div><div class="score-label">AI-Infra Score</div><div class="score-value">${stock.scoreReason||'—'}</div></div>
+    </div>
+    <div class="metrics">
+      <div class="metric"><div class="metric-label">Kurs</div><div class="metric-value neu">$${stock.price||'—'}</div></div>
+      <div class="metric"><div class="metric-label">30d</div><div class="metric-value ${pC}">${(stock.priceChange||0)>0?'+':''}${stock.priceChange||'—'}%</div></div>
+      <div class="metric"><div class="metric-label">Rev.Growth</div><div class="metric-value ${rC}">${(stock.revenueGrowth||0)>0?'+':''}${stock.revenueGrowth||'—'}%</div></div>
+      <div class="metric"><div class="metric-label">Mkt Cap</div><div class="metric-value neu">${stock.marketCap||'—'}</div></div>
+    </div>
+    <div class="ai-insight"><strong>💡</strong> ${stock.insight||'—'}</div>
+    <div class="hold-period">
+      <div class="hold-icon">${hold.icon}</div>
+      <div><div class="hold-label">Halteempfehlung</div><div class="hold-value">${hold.period}</div><div class="hold-desc">${hold.desc}</div></div>
+    </div>
+    <div class="sell-alerts">
+      <div class="sell-alerts-label">🚨 Sell-Signale beachten</div>
+      ${alerts.slice(0,3).map(a=>`<div class="alert-item ${a.level}"><span class="alert-icon">${a.level==='red'?'🔴':a.level==='yellow'?'🟡':'🔵'}</span><span>${a.text}</span></div>`).join('')}
+    </div>
+    <div class="card-footer">
+      <span class="signal ${sig}">${signalEmoji(stock.score||50)} ${sig}</span>
+      <span class="timestamp">${new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}</span>
+    </div>
+  </div>`;
+}
+
+function renderEtfCard(etf) {
+  const yc = etf.yield>10?'high':etf.yield>5?'mid':'low';
+  const tc = etf.type==='income'?'income':etf.type==='growth'?'growth':'thematic';
+  return `<div class="etf-card ${tc}" data-type="${etf.type}">
+    <div class="etf-card-header">
+      <div><div class="etf-ticker">${etf.ticker}</div><div class="etf-name">${etf.name}</div><div class="etf-issuer-tag">${etf.issuer}</div></div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;">
+        <span class="yield-pill ${yc}">${etf.yield}%</span>
+        <span class="type-badge ${tc}">${tc.toUpperCase()}</span>
+      </div>
+    </div>
+    <div class="etf-metrics">
+      <div class="metric"><div class="metric-label">Preis</div><div class="metric-value neu">${etf.price}</div></div>
+      <div class="metric"><div class="metric-label">1J Return</div><div class="metric-value pos">+${etf.return1y}%</div></div>
+      <div class="metric"><div class="metric-label">Expense</div><div class="metric-value ${etf.expRatio<=0.35?'pos':'neu'}">${etf.expRatio}%</div></div>
+      <div class="metric"><div class="metric-label">AUM</div><div class="metric-value neu">${etf.aum}</div></div>
+    </div>
+    <div class="etf-insight"><strong>💡</strong> ${etf.insight}</div>
+    <div class="etf-hold">
+      <div class="etf-hold-top"><span class="etf-hold-label">⏱ Halteempfehlung</span><span class="etf-hold-value">${etf.holdPeriod}</span></div>
+      <div class="etf-hold-desc">${etf.holdDesc}</div>
+    </div>
+    <div class="etf-alerts">
+      <div class="etf-alert-label">🚨 Sell-Signale</div>
+      ${etf.sellAlerts.map(a=>`<div class="etf-alert-item ${a.level}"><span>${a.level==='red'?'🔴':a.level==='yellow'?'🟡':'🔵'}</span><span>${a.text}</span></div>`).join('')}
+    </div>
+  </div>`;
+}
+
+function renderEtfAlertCard(etf) {
+  return `<div class="alert-card">
+    <div class="alert-card-header">
+      <span class="alert-card-ticker">${etf.ticker}</span>
+      <span class="alert-severity ${etf.sellAlerts.some(a=>a.level==='red')?'high':'medium'}">${etf.sellAlerts.filter(a=>a.level==='red').length} KRITISCH</span>
+    </div>
+    <div class="alert-list">
+      ${etf.sellAlerts.map(a=>`<div class="alert-row"><span>${a.level==='red'?'🔴':a.level==='yellow'?'🟡':'🔵'}</span><span>${a.text}</span></div>`).join('')}
+    </div>
+  </div>`;
+}
+
+// ═══ TABS ═══
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('panel-'+tab).classList.add('active');
+  btn.classList.add('active');
+  if(tab==='etfs') { renderEtfs('all'); calcIncome(); }
+  if(tab==='alerts') renderAlerts();
+}
+
+function filterEtfs(type, el) {
+  document.querySelectorAll('.etf-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderEtfs(type);
+}
+
+function renderEtfs(type) {
+  const data = type==='all' ? ETF_DATA : ETF_DATA.filter(e=>e.type===type);
+  document.getElementById('etf-grid').innerHTML = data.map(renderEtfCard).join('');
+}
+
+function renderAlerts() {
+  document.getElementById('etf-alert-overview').innerHTML = ETF_DATA.map(renderEtfAlertCard).join('');
+}
+
+// ═══ INCOME CALC ═══
+function calcIncome() {
+  const amount = parseFloat(document.getElementById('invest-amount').value)||1000;
+  const income = ETF_DATA.filter(e=>e.type==='income');
+  document.getElementById('calc-results').innerHTML = income.map(e => {
+    const monthly=(amount*e.yield/100/12).toFixed(2);
+    const yearly=(amount*e.yield/100).toFixed(2);
+    return `<div class="calc-item">
+      <div class="calc-item-label">${e.ticker}</div>
+      <div class="calc-item-val" style="color:var(--green)">$${monthly}/mo</div>
+      <div style="font-size:8px;color:var(--muted);font-family:var(--mono);margin-top:1px;">$${yearly}/Jahr</div>
+    </div>`;
+  }).join('');
+}
+
+// ═══ SCREENER ═══
+function getFiltered() {
+  const sector=document.getElementById('sector-filter').value;
+  const cap=document.getElementById('cap-filter').value;
+  const type=document.getElementById('type-filter').value;
+  let list=[...WATCHLIST];
+  if(sector!=='all') list=list.filter(s=>s.sector===sector);
+  if(cap==='mid') list=list.filter(s=>s.cap==='mid');
+  if(cap==='small') list=list.filter(s=>s.cap==='small');
+  if(type==='underdog') list=list.filter(s=>s.underdog);
+  if(type==='mainstream') list=list.filter(s=>!s.underdog);
+  return list;
+}
+
+function setStatus(text,live=false) {
+  document.getElementById('status-text').textContent=text;
+  document.getElementById('status-dot').className='status-dot'+(live?' live':'');
+}
+function showProgress(steps) {
+  document.getElementById('results-grid').innerHTML=`<div class="progress-container">${steps.map((s,i)=>`<div class="progress-step" id="step-${i}"><span class="step-icon">${s.icon}</span>${s.label}</div>`).join('')}</div>`;
+}
+function updateStep(i,state) {
+  const el=document.getElementById(`step-${i}`);
+  if(!el)return;
+  el.className='progress-step '+state;
+  if(state==='done') el.querySelector('.step-icon').textContent='✅';
+  if(state==='active') el.querySelector('.step-icon').textContent='⚡';
+}
+async function callClaude(prompt) {
+  const resp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:1000,tools:[{type:'web_search_20250305',name:'web_search'}],messages:[{role:'user',content:prompt}]})});
+  if(!resp.ok) throw new Error(`API ${resp.status}`);
+  const data=await resp.json();
+  return data.content.filter(b=>b.type==='text').map(b=>b.text).join('\n');
+}
+function parseJSON(text) {
+  try{const clean=text.replace(/```json|```/g,'').trim();const m=clean.match(/\[[\s\S]*\]/);if(m)return JSON.parse(m[0]);}catch(e){}return null;
+}
+
+let lastResults=[];
+
+async function runScreener() {
+  const btn=document.getElementById('run-btn');
+  btn.disabled=true;btn.classList.add('loading');
+  setStatus('Läuft...',true);
+  document.getElementById('summary-bar').style.display='none';
+  const stocks=getFiltered();
+  const minScore=parseInt(document.getElementById('score-filter').value);
+  showProgress([
+    {icon:'🌐',label:`Marktdaten für ${stocks.length} Stocks (Barchart/Yahoo Finance)...`},
+    {icon:'🧠',label:'AI-Scoring: Wachstum, Momentum, AI-Relevanz...'},
+    {icon:'📊',label:'Dashboard + Sell-Alerts aufbauen...'}
+  ]);
+  updateStep(0,'active');
+  try {
+    const tickers=stocks.map(s=>s.ticker).join(', ');
+    const raw=await callClaude(`Search current stock data from Barchart, Yahoo Finance, or Stockanalysis for: ${tickers}. For EACH: current price (USD), 30-day price change (%), latest quarterly YoY revenue growth (%), market cap (e.g. "2.3B"), one recent news note. ONLY JSON array, no markdown: [{"ticker":"X","price":1.23,"priceChange":5.1,"revenueGrowth":30,"marketCap":"1.2B","news":"..."}]`);
+    updateStep(0,'done');updateStep(1,'active');
+    setStatus('Scoring...',true);
+    const dataMap={};
+    (parseJSON(raw)||[]).forEach(d=>{if(d.ticker)dataMap[d.ticker]=d;});
+    const enriched=stocks.map(s=>({...s,...(dataMap[s.ticker]||{})}));
+    const scoring=await callClaude(`Score these AI infrastructure stocks 0-100. Weights: AI relevance 30%, revenue growth 30%, price momentum 20%, risk factor -20%. Underdog boost: +5-10 if genuine contrarian thesis. German insight 1-2 sentences. Stocks: ${JSON.stringify(enriched.map(s=>({ticker:s.ticker,sector:s.sector,underdog:s.underdog,priceChange:s.priceChange,revenueGrowth:s.revenueGrowth})))} ONLY JSON: [{"ticker":"X","score":75,"scoreReason":"3-4 Worte","insight":"Deutsche Erklärung."}]`);
+    updateStep(1,'done');updateStep(2,'active');
+    setStatus('Dashboard...',true);
+    const scoreMap={};
+    (parseJSON(scoring)||[]).forEach(s=>{if(s.ticker)scoreMap[s.ticker]=s;});
+    const results=enriched.map(s=>({...s,...(scoreMap[s.ticker]||{score:45,scoreReason:'Keine Daten',insight:'Keine Analyse.'})})).filter(r=>r.score>=minScore).sort((a,b)=>b.score-a.score);
+    lastResults=results;
+    updateStep(2,'done');
+    const sb=document.getElementById('summary-bar');
+    sb.style.display='flex';
+    sb.innerHTML=`<div class="summary-pill"><span>Analysiert</span><strong>${results.length}</strong></div><div class="summary-pill"><span>🚀 Strong Buy</span><strong style="color:var(--green)">${results.filter(r=>r.score>=80).length}</strong></div><div class="summary-pill"><span>📈 Buy</span><strong style="color:var(--green2)">${results.filter(r=>r.score>=70&&r.score<80).length}</strong></div><div class="summary-pill"><span>⚡ Underdogs</span><strong style="color:var(--yellow)">${results.filter(r=>r.underdog&&r.score>=65).length}</strong></div>`;
+    document.getElementById('stock-badge').textContent=results.length;
+    document.getElementById('stock-badge').className='tab-badge live';
+    const alertCount=results.reduce((n,r)=>n+getSellAlerts(r).filter(a=>a.level==='red').length,0);
+    document.getElementById('alert-badge').textContent=alertCount+' 🔴';
+    document.getElementById('alert-badge').className='tab-badge alert';
+    document.getElementById('results-grid').innerHTML=results.length?results.map(renderCard).join(''):`<div class="empty-state"><div class="icon">🔍</div><h3>Keine Treffer</h3><p>Mindestscore senken.</p></div>`;
+    document.getElementById('last-run').textContent=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+    document.getElementById('time-status').style.display='inline';
+    // Populate stock alerts tab
+    if(results.length>0){
+      document.getElementById('stock-alert-section').style.display='block';
+      document.getElementById('stock-alert-empty').style.display='none';
+      document.getElementById('stock-alert-overview').innerHTML=results.map(r=>`<div class="alert-card"><div class="alert-card-header"><span class="alert-card-ticker">${r.ticker}</span><span class="alert-severity ${getSellAlerts(r).some(a=>a.level==='red')?'high':'medium'}">${getSellAlerts(r).filter(a=>a.level==='red').length} KRITISCH</span></div><div class="alert-list">${getSellAlerts(r).map(a=>`<div class="alert-row"><span>${a.level==='red'?'🔴':a.level==='yellow'?'🟡':'🔵'}</span><span>${a.text}</span></div>`).join('')}</div></div>`).join('');
+    }
+    setStatus(`✅ ${results.length} Stocks analysiert`,false);
+  } catch(err) {
+    document.getElementById('results-grid').innerHTML=`<div class="error-msg">❌ Fehler: ${err.message}<br><small style="opacity:0.7;margin-top:5px;display:block">Bitte erneut versuchen.</small></div>`;
+    setStatus('Fehler',false);
+  }
+  btn.disabled=false;btn.classList.remove('loading');
+}
+
+// Init
+window.addEventListener('load',()=>{ renderEtfs('all'); calcIncome(); renderAlerts(); buildISINTable(); });
+</script>
+
+<!-- ══ ISIN PANEL ══ -->
+<div id="panel-isin" class="panel">
+  <div class="isin-note-box">
+    💡 <strong>Warum ISIN?</strong> Der Ticker allein (z.B. "SOXX") kann auf verschiedenen Brokern oder Börsen verschiedene Produkte liefern. Die ISIN ist weltweit eindeutig — immer die ISIN ins Suchfeld eingeben um sicherzustellen, dass du exakt das richtige Produkt kaufst. Klicke auf "Kopieren" und füge die ISIN direkt im Broker ein. <strong>WKN</strong> für deutsche Broker (Trade Republic, Scalable, Comdirect, ING).
+  </div>
+
+  <div class="etf-section-title" style="font-size:12px;margin-bottom:12px;">⚠️ Verwechslungsgefahr — bitte lesen!</div>
+  <div class="confusion-grid-isin">
+    <div class="confusion-card-isin">
+      <div class="confusion-card-title-isin">JEPI vs. JEPQ — klingt gleich, ist NICHT gleich</div>
+      <div class="confusion-pair-isin"><span class="vs-badge">JEPI</span>S&amp;P 500 Basis · Low-Vol · 8% Yield · defensiver</div>
+      <div class="confusion-pair-isin"><span class="vs-badge">JEPQ</span>Nasdaq-100 · Tech-lastig · 11% Yield · aggressiver</div>
+      <div style="font-size:9px;color:var(--muted);margin-top:4px;">→ "Q" = QQQ/Nasdaq. Zwei völlig verschiedene ETFs!</div>
+    </div>
+    <div class="confusion-card-isin">
+      <div class="confusion-card-title-isin">SOXX vs. SOXL — GEFÄHRLICH zu verwechseln</div>
+      <div class="confusion-pair-isin"><span class="vs-badge">SOXX</span>iShares · 1x · normaler ETF · ~$600</div>
+      <div class="confusion-pair-isin"><span class="vs-badge">SOXL</span>Direxion · 3× GEHEBELT · für Anfänger ungeeignet</div>
+      <div style="font-size:9px;color:var(--red);margin-top:4px;">→ SOXL kann in kurzer Zeit 80% verlieren!</div>
+    </div>
+    <div class="confusion-card-isin">
+      <div class="confusion-card-title-isin">QQQI vs. QYLD vs. QQQ</div>
+      <div class="confusion-pair-isin"><span class="vs-badge">QQQI</span>NEOS · Covered Call · 13% Yield · monatlich</div>
+      <div class="confusion-pair-isin"><span class="vs-badge">QYLD</span>Global X · ATM Calls · 12% Yield · monatlich</div>
+      <div class="confusion-pair-isin"><span class="vs-badge">QQQ</span>Invesco · KEIN Covered Call · ~0.5% Yield · reines Wachstum</div>
+      <div style="font-size:9px;color:var(--muted);margin-top:4px;">→ QQQ ist komplett anders! Kein Income-ETF.</div>
+    </div>
+    <div class="confusion-card-isin">
+      <div class="confusion-card-title-isin">SPYI vs. SPY — ein Buchstabe, riesiger Unterschied</div>
+      <div class="confusion-pair-isin"><span class="vs-badge">SPYI</span>NEOS · S&amp;P 500 Covered Call · 12% Yield</div>
+      <div class="confusion-pair-isin"><span class="vs-badge">SPY</span>SPDR · S&amp;P 500 Index · KEIN Covered Call · ~1.3% Yield</div>
+      <div style="font-size:9px;color:var(--muted);margin-top:4px;">→ Immer ISIN prüfen, nicht nur den Ticker!</div>
+    </div>
+  </div>
+
+  <div class="etf-section-title" style="font-size:12px;margin-bottom:12px;">🔑 Alle Identifikatoren</div>
+  <div class="isin-search-bar">
+    <input type="text" class="isin-search" id="isin-search" placeholder="Suche: Ticker, ISIN, WKN, Name..." oninput="isinFilter()">
+    <button class="isin-filter-btn active" onclick="isinFilterType('all',this)">Alle</button>
+    <button class="isin-filter-btn" onclick="isinFilterType('income',this)">💰 Income</button>
+    <button class="isin-filter-btn" onclick="isinFilterType('growth',this)">📈 Wachstum</button>
+    <button class="isin-filter-btn" onclick="isinFilterType('thematic',this)">🚀 Thematisch</button>
+    <button class="isin-filter-btn" onclick="isinFilterType('stock',this)">📊 Aktien</button>
+  </div>
+
+  <div class="isin-table-wrap">
+    <table class="isin-table">
+      <thead>
+        <tr>
+          <th>Ticker</th>
+          <th>Name</th>
+          <th>Typ</th>
+          <th>ISIN <span style="color:var(--green)">(wichtigste!)</span></th>
+          <th>WKN</th>
+          <th>Börse</th>
+          <th>Anbieter</th>
+        </tr>
+      </thead>
+      <tbody id="isin-tbody"></tbody>
+    </table>
+    <div class="isin-no-results" id="isin-no-results" style="display:none">Keine Treffer.</div>
+  </div>
+  <div style="font-size:9px;color:var(--muted);line-height:1.6;padding:4px 0;">
+    ⚠ ISINs wurden nach bestem Wissen zusammengestellt. Vor dem ersten Kauf immer auf der Anbieter-Website (z.B. ishares.com, neosfunds.com, jpmorgan.com/etfs) gegenchecken. WKN für neuere ETFs in Deutschland ggf. noch nicht vollständig eingetragen.
+  </div>
+</div>
+
+<script>
+// ═══ ISIN DATA & LOGIC ═══
+const ISIN_DATA = [
+  {ticker:'QQQI', name:'NEOS Nasdaq-100 High Income ETF',                type:'income',   isin:'US64031N6062', wkn:'A3EUFS', exchange:'NASDAQ',    issuer:'NEOS Investments'},
+  {ticker:'QYLD', name:'Global X Nasdaq-100 Covered Call ETF',            type:'income',   isin:'US37954Y8488', wkn:'A14YD3', exchange:'NASDAQ',    issuer:'Global X'},
+  {ticker:'SPYI', name:'NEOS S&P 500 High Income ETF',                    type:'income',   isin:'US64031N5049', wkn:'A3C9PD', exchange:'NYSE Arca', issuer:'NEOS Investments'},
+  {ticker:'JEPQ', name:'JPMorgan Nasdaq Equity Premium Income ETF',        type:'income',   isin:'US46654Q2031', wkn:'A3DDXY', exchange:'NASDAQ',    issuer:'JPMorgan'},
+  {ticker:'JEPI', name:'JPMorgan Equity Premium Income ETF',               type:'income',   isin:'US46641Q3323', wkn:'A2QRW2', exchange:'NYSE Arca', issuer:'JPMorgan'},
+  {ticker:'SOXX', name:'iShares Semiconductor ETF',                        type:'growth',   isin:'US4642875235', wkn:'A14Y9Z', exchange:'NASDAQ',    issuer:'BlackRock iShares'},
+  {ticker:'AIQ',  name:'Global X AI & Technology ETF',                     type:'growth',   isin:'US37954Y6060', wkn:'A2N6LC', exchange:'NASDAQ',    issuer:'Global X'},
+  {ticker:'DTCR', name:'Global X Data Center & Digital Infrastructure ETF',type:'growth',   isin:'US37954Y4974', wkn:'A2QLVJ', exchange:'NYSE Arca', issuer:'Global X'},
+  {ticker:'UFO',  name:'Procure Space ETF',                                type:'thematic', isin:'US74348A1097', wkn:'A2PGMX', exchange:'NASDAQ',    issuer:'Procure'},
+  {ticker:'NVDA', name:'NVIDIA Corporation',                               type:'stock',    isin:'US67066G1040', wkn:'918422',  exchange:'NASDAQ',    issuer:'—'},
+  {ticker:'IONQ', name:'IonQ Inc.',                                        type:'stock',    isin:'US46222L1026', wkn:'A3CSYN', exchange:'NYSE',       issuer:'—'},
+  {ticker:'RGTI', name:'Rigetti Computing Inc.',                           type:'stock',    isin:'US76655Y1082', wkn:'A3CUU5', exchange:'NASDAQ',    issuer:'—'},
+  {ticker:'QBTS', name:'D-Wave Quantum Inc.',                              type:'stock',    isin:'US2338911052', wkn:'A3D2BL', exchange:'NYSE',       issuer:'—'},
+  {ticker:'VRT',  name:'Vertiv Holdings Co.',                              type:'stock',    isin:'US92537N1081', wkn:'A2QHKM', exchange:'NYSE',       issuer:'—'},
+  {ticker:'SMCI', name:'Super Micro Computer Inc.',                        type:'stock',    isin:'US8679141031', wkn:'A0MKJF', exchange:'NASDAQ',    issuer:'—'},
+  {ticker:'MU',   name:'Micron Technology Inc.',                           type:'stock',    isin:'US5951121038', wkn:'869020',  exchange:'NASDAQ',    issuer:'—'},
+  {ticker:'ALAB', name:'Astera Labs Inc.',                                 type:'stock',    isin:'US04623T1007', wkn:'A3EU2V', exchange:'NASDAQ',    issuer:'—'},
+  {ticker:'UMC',  name:'United Microelectronics Corp.',                    type:'stock',    isin:'US9108734057', wkn:'884304',  exchange:'NYSE',       issuer:'—'},
+  {ticker:'SOUN', name:'SoundHound AI Inc.',                               type:'stock',    isin:'US83579C2017', wkn:'A3EWXR', exchange:'NASDAQ',    issuer:'—'},
+  {ticker:'CIEN', name:'Ciena Corporation',                                type:'stock',    isin:'US1729981077', wkn:'896429',  exchange:'NYSE',       issuer:'—'},
+];
+
+let isinCurrentType = 'all';
+
+function isinFilter() {
+  const q = (document.getElementById('isin-search').value||'').toLowerCase();
+  const rows = document.querySelectorAll('#isin-tbody tr');
+  let vis = 0;
+  rows.forEach(row => {
+    const text = row.textContent.toLowerCase();
+    const type = row.dataset.type;
+    const mS = !q || text.includes(q);
+    const mT = isinCurrentType==='all' || type===isinCurrentType;
+    if(mS && mT){row.style.display=''; vis++;}
+    else row.style.display='none';
+  });
+  document.getElementById('isin-no-results').style.display = vis===0 ? 'block' : 'none';
+}
+
+function isinFilterType(type, el) {
+  isinCurrentType = type;
+  document.querySelectorAll('.isin-filter-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  isinFilter();
+}
+
+function copyISIN(isin, btn) {
+  navigator.clipboard.writeText(isin).then(()=>{
+    const orig = btn.textContent;
+    btn.textContent='✓ OK'; btn.classList.add('copied');
+    setTimeout(()=>{btn.textContent=orig; btn.classList.remove('copied');}, 1500);
+  }).catch(()=>{ btn.textContent='—'; });
+}
+
+function buildISINTable() {
+  const typeMap = {income:'💰 Income', growth:'📈 Wachstum', thematic:'🚀 Thematisch', stock:'📊 Aktie'};
+  const typeClass = {income:'itype-income', growth:'itype-growth', thematic:'itype-thematic', stock:'itype-stock'};
+  const tbody = document.getElementById('isin-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = ISIN_DATA.map(d=>`
+    <tr data-type="${d.type}">
+      <td class="isin-ticker-c">${d.ticker}</td>
+      <td class="isin-name-c">${d.name}</td>
+      <td><span class="${typeClass[d.type]}">${typeMap[d.type]}</span></td>
+      <td><span class="isin-code">${d.isin}</span><button class="copy-isin" onclick="copyISIN('${d.isin}',this)">Kopieren</button></td>
+      <td class="isin-wkn">${d.wkn||'—'}</td>
+      <td style="font-size:9px;color:var(--muted);font-family:var(--mono)">${d.exchange}</td>
+      <td style="font-size:9px;color:var(--muted)">${d.issuer}</td>
+    </tr>`).join('');
+}
+</script>
+
+
+<script>
+if('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(r => console.log('SW registered'))
+      .catch(e => console.log('SW failed:', e));
+  });
+}
+</script>
+</body>
+</html>
